@@ -147,7 +147,13 @@ class MainActivity : AppCompatActivity() {
                         }
                     SyncOutcome.EMPTY_PC_FOLDER ->
                         if (photos.isEmpty()) say("No photos in the PC folder yet.")
-                    else -> refreshLocal()
+                    SyncOutcome.BUSY -> {}
+                    else -> {
+                        refreshLocal()
+                        if (PhotoSync.localList(this).isEmpty()) {
+                            say("No horizontal photos could be saved from the PC folder yet.\nSee the note in the corner, or press OK to try again.")
+                        }
+                    }
                 }
                 Unit
             }
