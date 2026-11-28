@@ -20,7 +20,7 @@ import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 
-internal class PcPhoto(val path: String, val mtime: Long)
+internal class PcPhoto(val path: String, val mtime: Long, val horizontal: Boolean?)   // horizontal: null = unknown
 
 internal enum class SyncOutcome { OK, PC_NOT_FOUND, EMPTY_PC_FOLDER, BUSY, ERROR }
 
@@ -79,13 +79,23 @@ internal object PhotoSync {
             val budget = minOf(3L * 1024 * 1024 * 1024, (dir.usableSpace * 0.5).toLong())
             var used = dir.listFiles()?.sumOf { it.length() } ?: 0L
             val todo = list.sortedByDescending { it.mtime }
-                .filter { !File(dir, cacheName(it.path)).exists() && !File(dir, skipName(it.path)).exists() }
+                .filter { it.horizontal != false && !File(dir, cacheName(it.path)).exists() && !File(dir, skipName(it.path)).exists() }
             var got = 0
+            var checked = 0
+            var unreadable = 0
             for (p in todo) {
                 if (used > budget) break
+                checked++
+                if (checked == 1 || checked % 5 == 0) {
+                    status("Checking photos: $checked of ${todo.size} (saved $got)", 0L)
+                }
                 val url = "http://$h:$HTTP_PORT/photo?p=" + URLEncoder.encode(p.path, "UTF-8")
-                val bytes = httpGet(url, 8000) ?: continue
-                val bmp = shrink(bytes) ?: continue
+                val bytes = httpGet(url, 8000)
+                val bmp = if (bytes != null) shrink(bytes) else null
+                if (bmp == null) {
+                    unreadable++
+                    continue
+                }
                 if (bmp.height >= bmp.width) {   // only horizontal photos are used
                     runCatching { File(dir, skipName(p.path)).createNewFile() }
                     continue
@@ -101,14 +111,13 @@ internal object PhotoSync {
                     tmp.delete()
                     continue
                 }
-                if (got == 1 || got % 10 == 0) {
-                    status("Saving photos to this TV: $got of ${todo.size}", 0L)
-                    onNewPhotos()
-                }
+                if (got == 1 || got % 10 == 0) onNewPhotos()
             }
             if (got > 0) {
                 onNewPhotos()
                 status("Saved $got new photos on this TV", 5000L)
+            } else if (checked > 0) {
+                status("No new horizontal photos found ($unreadable could not be read)", 8000L)
             } else {
                 status("", 0L)
             }
@@ -141,7 +150,7 @@ internal object PhotoSync {
             val a = JSONArray(String(bytes))
             List(a.length()) {
                 val o = a.getJSONObject(it)
-                PcPhoto(o.getString("p"), o.optLong("m", 0L))
+                PcPhoto(o.getString("p"), o.optLong("m", 0L), if (o.isNull("h")) null else o.getBoolean("h"))
             }
         } catch (e: Exception) {
             null
