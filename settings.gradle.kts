@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "PhotoTV"
-include(":app")
+rootProject.name = "FireTvPhotoFrame"
+include ':app'
