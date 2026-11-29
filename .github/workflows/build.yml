@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Fire TV APK
 
 on:
   push:
@@ -9,27 +9,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-
       - name: Build debug APK
-        run: |
-          FILE=$(find . -name settings.gradle.kts -not -path './.git/*' | head -n 1)
-          if [ -z "$FILE" ]; then
-            echo "settings.gradle.kts NOT FOUND - the project files were not uploaded"
-            exit 1
-          fi
-          cd "$(dirname "$FILE")"
-          gradle assembleDebug --no-daemon --stacktrace
-
+        working-directory: FireTvPhotoFrame
+        run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: PhotoTV-APK
-          path: '**/build/outputs/apk/debug/app-debug.apk'
+          name: FireTvPhotoFrame-apk
+          path: FireTvPhotoFrame/app/build/outputs/apk/debug/app-debug.apk
